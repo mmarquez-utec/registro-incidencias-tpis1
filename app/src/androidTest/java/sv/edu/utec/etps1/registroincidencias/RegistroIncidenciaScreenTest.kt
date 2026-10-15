@@ -30,6 +30,14 @@ class RegistroIncidenciaScreenTest {
     }
 
     @Test
+    fun muestraLaSeccionDeMovimientoDelDispositivo() {
+        composeTestRule.onNodeWithTag("sensorMovementCard")
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("sensorAvailability")
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun botonPermaneceDeshabilitadoSinEstadoSeleccionado() {
         composeTestRule.onNodeWithTag("tituloInput")
             .performTextInput("Grupo A - Matemática")

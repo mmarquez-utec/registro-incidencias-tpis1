@@ -11,8 +11,15 @@ Aplicación Android desarrollada como parte de la materia **Técnicas de Producc
 - Mantiene los datos de la pantalla mediante estado de Jetpack Compose.
 - Habilita la acción principal únicamente cuando los campos contienen información y existe un estado seleccionado.
 - Muestra retroalimentación visible al seleccionar un estado y al preparar el registro.
+- Integra una lectura inicial del acelerómetro para mostrar movimiento del dispositivo.
 
 > Esta versión trabaja solamente con estado local. Todavía no guarda datos en base de datos ni administra catálogos reales de alumnos, horarios o materias.
+
+## Sensor integrado
+
+La pantalla usa el acelerómetro del dispositivo mediante `SensorManager` y `SensorEventListener`. Muestra los valores X, Y y Z en m/s², además de un mensaje que indica si hay movimiento moderado.
+
+La lectura es únicamente informativa: todavía no marca asistencias de forma automática. Si el dispositivo no cuenta con acelerómetro, la aplicación muestra un mensaje claro para documentar esa limitación.
 
 ## Visión del proyecto
 
@@ -67,6 +74,6 @@ La prueba de interfaz requiere un dispositivo o emulador conectado:
 
 ## Estado del proyecto
 
-Actividad evaluada de la semana 10: teclado contextual e interacción táctil en el prototipo de registro de asistencias.
+Actividad evaluada de la semana 11: primera integración controlada del acelerómetro, con valores visibles y estado de movimiento.
 
 El avance actual demuestra entrada de texto, acción del teclado, selección táctil y retroalimentación en pantalla. La persistencia de datos, los catálogos y la reportería real quedan fuera de esta versión.

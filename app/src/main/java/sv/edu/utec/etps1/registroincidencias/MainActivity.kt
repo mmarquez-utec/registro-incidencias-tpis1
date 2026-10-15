@@ -1,5 +1,10 @@
 package sv.edu.utec.etps1.registroincidencias
 
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -22,7 +27,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -38,6 +45,29 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import sv.edu.utec.etps1.registroincidencias.ui.theme.RegistroIncidenciasTheme
+import kotlin.math.sqrt
+
+data class AccelerometerReading(
+    val x: Float,
+    val y: Float,
+    val z: Float
+)
+
+private const val MODERATE_MOVEMENT_THRESHOLD = 2f
+
+fun hasModerateMovement(
+    previous: AccelerometerReading?,
+    current: AccelerometerReading
+): Boolean {
+    if (previous == null) return false
+
+    val difference = sqrt(
+        (current.x - previous.x) * (current.x - previous.x) +
+            (current.y - previous.y) * (current.y - previous.y) +
+            (current.z - previous.z) * (current.z - previous.z)
+    )
+    return difference >= MODERATE_MOVEMENT_THRESHOLD
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -165,6 +195,8 @@ fun RegistroAsistenciaScreen() {
             Text(stringResource(R.string.action_create_report))
         }
 
+        AccelerometerMovementCard()
+
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(16.dp),
@@ -177,6 +209,88 @@ fun RegistroAsistenciaScreen() {
                 Text(
                     text = mensaje,
                     modifier = Modifier.testTag("mensajeEstado")
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun AccelerometerMovementCard() {
+    val context = LocalContext.current
+    val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+    var reading by remember {
+        mutableStateOf(AccelerometerReading(x = 0f, y = 0f, z = 0f))
+    }
+    var movementDetected by remember { mutableStateOf(false) }
+
+    DisposableEffect(accelerometer) {
+        if (accelerometer == null) {
+            onDispose { }
+        } else {
+            var previousReading: AccelerometerReading? = null
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent) {
+                    val currentReading = AccelerometerReading(
+                        x = event.values[0],
+                        y = event.values[1],
+                        z = event.values[2]
+                    )
+                    movementDetected = hasModerateMovement(previousReading, currentReading)
+                    reading = currentReading
+                    previousReading = currentReading
+                }
+
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+            }
+
+            sensorManager.registerListener(
+                listener,
+                accelerometer,
+                SensorManager.SENSOR_DELAY_NORMAL
+            )
+
+            onDispose { sensorManager.unregisterListener(listener) }
+        }
+    }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("sensorMovementCard")
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.sensor_title),
+                style = MaterialTheme.typography.titleMedium
+            )
+
+            if (accelerometer == null) {
+                Text(
+                    text = stringResource(R.string.sensor_not_available),
+                    modifier = Modifier.testTag("sensorAvailability")
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.sensor_available),
+                    modifier = Modifier.testTag("sensorAvailability")
+                )
+                Text(stringResource(R.string.sensor_axis_value, "X", reading.x))
+                Text(stringResource(R.string.sensor_axis_value, "Y", reading.y))
+                Text(stringResource(R.string.sensor_axis_value, "Z", reading.z))
+                Text(
+                    text = stringResource(
+                        if (movementDetected) {
+                            R.string.sensor_moderate_movement
+                        } else {
+                            R.string.sensor_no_significant_movement
+                        }
+                    ),
+                    modifier = Modifier.testTag("sensorMovementStatus")
                 )
             }
         }

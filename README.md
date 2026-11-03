@@ -21,6 +21,14 @@ La pantalla usa el acelerómetro del dispositivo mediante `SensorManager` y `Sen
 
 La lectura es únicamente informativa: todavía no marca asistencias de forma automática. Si el dispositivo no cuenta con acelerómetro, la aplicación muestra un mensaje claro para documentar esa limitación.
 
+## Bitácora del ciclo de vida
+
+Como avance de la semana 14, `MainActivity` registra en Logcat sus callbacks de ciclo de vida con la etiqueta `TPIS1_LIFECYCLE`: `onCreate`, `onStart`, `onResume`, `onPause`, `onStop` y `onDestroy`.
+
+Para observarlos en un teléfono o emulador, ejecuta la aplicación desde Android Studio, abre Logcat y filtra por `TPIS1_LIFECYCLE`. Limpia el registro antes de cada escenario y prueba la apertura inicial, Home y regreso, rotación del dispositivo y Back seguido de una nueva apertura.
+
+La secuencia puede variar según la versión de Android, el fabricante y la acción realizada. La evidencia debe reflejar únicamente los callbacks observados en el dispositivo.
+
 ## Visión del proyecto
 
 En próximas versiones, la aplicación podrá incorporar:
@@ -74,6 +82,6 @@ La prueba de interfaz requiere un dispositivo o emulador conectado:
 
 ## Estado del proyecto
 
-Actividad evaluada de la semana 11: primera integración controlada del acelerómetro, con valores visibles y estado de movimiento.
+Actividad evaluada de la semana 14: bitácora del ciclo de vida de `MainActivity` en Logcat.
 
-El avance actual demuestra entrada de texto, acción del teclado, selección táctil y retroalimentación en pantalla. La persistencia de datos, los catálogos y la reportería real quedan fuera de esta versión.
+El avance actual demuestra entrada de texto, acción del teclado, selección táctil, retroalimentación en pantalla, lectura del acelerómetro y registro del ciclo de vida. La persistencia de datos, los catálogos y la reportería real quedan fuera de esta versión.

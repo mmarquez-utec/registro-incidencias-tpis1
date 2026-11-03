@@ -6,6 +6,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.rememberScrollState
@@ -70,8 +71,13 @@ fun hasModerateMovement(
 }
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        private const val LIFECYCLE_TAG = "TPIS1_LIFECYCLE"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Log.d(LIFECYCLE_TAG, "onCreate")
         setContent {
             RegistroIncidenciasTheme {
                 Surface(
@@ -82,6 +88,31 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Log.d(LIFECYCLE_TAG, "onStart")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Log.d(LIFECYCLE_TAG, "onResume")
+    }
+
+    override fun onPause() {
+        Log.d(LIFECYCLE_TAG, "onPause")
+        super.onPause()
+    }
+
+    override fun onStop() {
+        Log.d(LIFECYCLE_TAG, "onStop")
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        Log.d(LIFECYCLE_TAG, "onDestroy")
+        super.onDestroy()
     }
 }
 

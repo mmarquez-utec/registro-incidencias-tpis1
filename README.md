@@ -1,112 +1,121 @@
 # Registro de asistencias
 
-Aplicación Android desarrollada como parte de la materia **Técnicas de Producción Industrial de Software I**. El objetivo del proyecto es evolucionar hacia una herramienta para registrar asistencia de alumnos en horarios definidos y consultar reportes básicos durante el ciclo.
+Aplicación Android desarrollada como proyecto integrador de la materia **Técnicas de Producción Industrial de Software I** (UTEC, ciclo 02-2026). El repositorio conserva el nombre técnico `RegistroIncidencias`; desde la semana 7 el proyecto se orientó al registro de asistencias.
 
-## Funcionalidad implementada
+## Propósito
 
-- Captura una identificación breve del registro de asistencia.
-- Captura una descripción o detalle del horario en un campo multilínea.
-- Configura el teclado contextual con capitalización por oración y acciones IME **Next** / **Done**.
-- Permite seleccionar mediante toque el estado de asistencia: **Presente**, **Ausente** o **Justificado**.
-- Mantiene los datos del formulario en un `ViewModel`, conservándolos al rotar el dispositivo.
-- Valida al guardar que los campos tengan información y exista un estado seleccionado; marca en rojo lo que falta.
-- Guarda cada asistencia en una base de datos local SQLite mediante Room.
-- Muestra la lista de asistencias guardadas, que sigue disponible al cerrar y volver a abrir la aplicación.
-- Muestra retroalimentación visible al seleccionar un estado y al guardar el registro.
-- Integra una lectura inicial del acelerómetro para mostrar movimiento del dispositivo.
+Un docente o encargado de grupo necesita anotar rápidamente si un grupo o alumno estuvo **presente**, **ausente** o **justificado** en un horario, y poder consultar esos registros después. Las anotaciones en papel o en notas sueltas se pierden o no se pueden revisar con orden.
 
-> Esta versión todavía no administra catálogos reales de alumnos, horarios o materias.
+La aplicación permite capturar cada asistencia desde el teléfono, validarla y guardarla en una base de datos local, de modo que los registros siguen disponibles aunque la aplicación se cierre.
 
-## Sensor integrado
+## Funcionalidades
 
-La pantalla usa el acelerómetro del dispositivo mediante `SensorManager` y `SensorEventListener`. Muestra los valores X, Y y Z en m/s², además de un mensaje que indica si hay movimiento moderado.
+- Captura una identificación breve (grupo o alumno) y una descripción del horario.
+- Teclado contextual con capitalización por oración y acciones IME **Next** / **Done**.
+- Selección táctil del estado de asistencia: **Presente**, **Ausente** o **Justificado**.
+- Validación al guardar: si falta un dato, marca en rojo el campo y muestra un mensaje.
+- Guardado de cada asistencia en SQLite mediante Room, con fecha y hora de registro.
+- Lista de asistencias guardadas, de la más reciente a la más antigua, que persiste al cerrar y reabrir la aplicación.
+- Estado del formulario en un `ViewModel`: los datos escritos se conservan al rotar el dispositivo.
+- Lectura informativa del acelerómetro (X, Y, Z y detección de movimiento moderado).
+- Bitácora del ciclo de vida de `MainActivity` en Logcat con la etiqueta `TPIS1_LIFECYCLE`.
 
-La lectura es únicamente informativa: todavía no marca asistencias de forma automática. Si el dispositivo no cuenta con acelerómetro, la aplicación muestra un mensaje claro para documentar esa limitación.
+## Arquitectura
 
-## Bitácora del ciclo de vida
+```
+UI (Compose)              ViewModel                     Datos (Room)
+RegistroAsistenciaScreen  AsistenciaViewModel           AsistenciaDao ──► AppDatabase ──► SQLite
+  │  eventos ───────────►  guardar(), seleccionarEstado()  insertar()         registro_asistencias.db
+  │  ◄─────────── estado   titulo, descripcion, mensaje
+  │  ◄─────────── StateFlow<List<Asistencia>> ◄── Flow ◄─ listar()
+```
 
-Como avance de la semana 14, `MainActivity` registra en Logcat sus callbacks de ciclo de vida con la etiqueta `TPIS1_LIFECYCLE`: `onCreate`, `onStart`, `onResume`, `onPause`, `onStop` y `onDestroy`.
+| Capa | Archivo | Responsabilidad |
+| --- | --- | --- |
+| UI | `MainActivity.kt` | `RegistroAsistenciaScreen` muestra el formulario, la lista y el sensor; envía eventos al ViewModel. |
+| ViewModel | `AsistenciaViewModel.kt` | Guarda el estado del formulario, valida, inserta en una corrutina (`viewModelScope`) y expone la lista como `StateFlow`. |
+| Entity | `data/Asistencia.kt` | Tabla `asistencia`. |
+| DAO | `data/AsistenciaDao.kt` | `insertar` (`suspend`) y `listar` (`Flow`, ordenado por `id DESC`). |
+| Database | `data/AppDatabase.kt` | `RoomDatabase` versión 1 con una única instancia creada con el contexto de aplicación. |
 
-Para observarlos en un teléfono o emulador, ejecuta la aplicación desde Android Studio, abre Logcat y filtra por `TPIS1_LIFECYCLE`. Limpia el registro antes de cada escenario y prueba la apertura inicial, Home y regreso, rotación del dispositivo y Back seguido de una nueva apertura.
+### Modelo de datos
 
-La secuencia puede variar según la versión de Android, el fabricante y la acción realizada. La evidencia debe reflejar únicamente los callbacks observados en el dispositivo.
+Tabla `asistencia`:
 
-## Estado con ViewModel
-
-Como avance de la semana 16, el estado del formulario se trasladó a `AsistenciaViewModel`: identificación, descripción, estado de asistencia y mensaje de retroalimentación. El composable `RegistroAsistenciaScreen` obtiene el ViewModel con `viewModel()`, lee sus valores y envía los eventos de escritura, selección y preparación mediante funciones como `actualizarTitulo` y `seleccionarEstado`.
-
-El ViewModel sobrevive a los cambios de configuración, por lo que los datos siguen visibles después de rotar el dispositivo sin depender de `rememberSaveable`. La lectura del acelerómetro se mantiene como estado de la UI porque depende del ciclo de vida de la pantalla.
-
-## Persistencia local con Room
-
-Como avance de la semana 18, las asistencias se guardan con Room 2.8 (sobre SQLite) en el archivo `registro_asistencias.db`:
-
-- `data/Asistencia.kt`: `@Entity` de la tabla `asistencia` con `id` autogenerado, `identificacion`, `descripcion`, `estado` y `fechaRegistro`.
-- `data/AsistenciaDao.kt`: `@Dao` con `insertar` (función `suspend`) y `listar`, que devuelve un `Flow` ordenado del registro más reciente al más antiguo.
-- `data/AppDatabase.kt`: `RoomDatabase` con una única instancia creada con el contexto de aplicación.
-
-`AsistenciaViewModel` recibe el DAO mediante `AsistenciaViewModel.Factory`, valida el formulario y llama a `insertar` dentro de `viewModelScope.launch`, por lo que la escritura no ocurre en el hilo principal. La pantalla observa `listar()` con `collectAsStateWithLifecycle` y se actualiza sola cuando se guarda un registro.
-
-Para comprobar la persistencia: guarda una asistencia, detén la aplicación (Forzar detención en Ajustes o **Stop** en Android Studio) y vuelve a abrirla sin borrar datos ni desinstalar.
-
-## Visión del proyecto
-
-En próximas versiones, la aplicación podrá incorporar:
-
-- Registro y consulta de alumnos.
-- Definición de horarios de clase.
-- Marcación de asistencia por horario.
-- Reportería básica para revisar asistencia por alumno, fecha u horario.
+| Columna | Tipo | Descripción |
+| --- | --- | --- |
+| `id` | INTEGER, PK autoincremental | Identificador del registro. |
+| `identificacion` | TEXT | Grupo o alumno, por ejemplo `Grupo B - Base de datos`. |
+| `descripcion` | TEXT | Detalle del horario o aula. |
+| `estado` | TEXT | `Presente`, `Ausente` o `Justificado`. |
+| `fechaRegistro` | INTEGER | Fecha y hora del guardado en milisegundos. |
 
 ## Tecnologías
 
-- Kotlin
-- Jetpack Compose
-- Material 3
-- ViewModel (AndroidX Lifecycle)
-- Room 2.8 + KSP (SQLite local)
-- Gradle
-- Android SDK 37
+- Kotlin, Jetpack Compose y Material 3
+- AndroidX Lifecycle 2.9 (ViewModel y `collectAsStateWithLifecycle`)
+- Room 2.8 con KSP (SQLite local)
+- Gradle con Android Gradle Plugin 9, compileSdk/targetSdk 37, minSdk 24
 
 ## Requisitos
 
-- Android Studio
-- JDK configurado por Android Studio
-- Dispositivo o emulador con Android 7.0 (API 24) o superior
+- Android Studio reciente con el JDK que incluye.
+- Teléfono o emulador con Android 7.0 (API 24) o superior.
 
 ## Ejecución
 
-1. Clonar o descargar este repositorio.
-2. Abrir la carpeta del proyecto en Android Studio.
-3. Esperar a que finalice la sincronización de Gradle.
-4. Conectar un teléfono con la depuración USB habilitada o iniciar un emulador.
-5. Seleccionar el dispositivo y presionar **Run app**.
+1. Clonar este repositorio.
+2. Abrir la carpeta del proyecto en Android Studio y esperar la sincronización de Gradle.
+3. Conectar un teléfono con depuración USB o iniciar un emulador.
+4. Seleccionar el dispositivo y presionar **Run app**.
 
-## Comprobación
+También puede instalarse desde la terminal:
 
-1. Presionar **Guardar asistencia** con el formulario vacío y verificar los mensajes de validación.
-2. Escribir una identificación y una descripción.
-3. Seleccionar un estado de asistencia mediante toque.
-4. Presionar **Guardar asistencia**.
-5. Verificar el mensaje `Asistencia guardada: <identificación> - Estado: <estado>` y el nuevo registro en **Asistencias guardadas**.
-6. Detener y volver a abrir la aplicación; el registro debe seguir en la lista.
+```powershell
+.\gradlew.bat installDebug
+```
 
-Las pruebas locales pueden ejecutarse en Windows con:
+## Uso y comprobación
+
+1. Presionar **Guardar asistencia** con el formulario vacío: aparecen los mensajes de validación.
+2. Escribir una identificación y una descripción, y tocar un estado.
+3. Presionar **Guardar asistencia**: aparece `Asistencia guardada: <identificación> - Estado: <estado>` y el registro en **Asistencias guardadas**.
+4. Rotar el dispositivo con datos escritos: el formulario conserva los valores.
+5. Detener la aplicación (Forzar detención en Ajustes o **Stop** en Android Studio) y volver a abrirla sin desinstalar: los registros siguen en la lista.
+
+## Pruebas
+
+Pruebas unitarias (lógica de movimiento y `AsistenciaViewModel` con un DAO en memoria) y compilación:
 
 ```powershell
 .\gradlew.bat testDebugUnitTest assembleDebug
 ```
 
-La prueba de interfaz requiere un dispositivo o emulador conectado:
+Pruebas de interfaz (validación, retroalimentación, guardado y lista) con un dispositivo conectado:
 
 ```powershell
 .\gradlew.bat connectedDebugAndroidTest
 ```
 
-Las pruebas de interfaz usan la base real de la aplicación, y al terminar Gradle desinstala la app de prueba, lo que borra las asistencias guardadas. Ejecútalas antes de preparar datos para una demostración.
+> Las pruebas de interfaz usan la base real de la aplicación y, al terminar, Gradle desinstala la app, lo que borra las asistencias guardadas. Ejecútalas antes de preparar datos para una demostración.
 
-## Estado del proyecto
+## Limitaciones y mejoras posibles
 
-Actividad de la semana 18: persistencia local de asistencias con Room.
+- No hay catálogos de alumnos, materias ni horarios: la identificación es texto libre.
+- No se pueden editar ni eliminar registros desde la aplicación.
+- Los datos solo existen en el dispositivo; no hay respaldo ni sincronización.
+- El acelerómetro es informativo y no participa en la marcación.
 
-El avance actual demuestra entrada de texto, acción del teclado, selección táctil, validación, retroalimentación en pantalla, lectura del acelerómetro, registro del ciclo de vida, estado conservado por un ViewModel durante la rotación y registros guardados que sobreviven al cierre de la aplicación. Los catálogos y la reportería real quedan fuera de esta versión.
+Como siguiente paso se propone agregar catálogos de grupos y horarios, edición y eliminación por `id`, filtros por fecha y una base en memoria para las pruebas de interfaz.
+
+## Historial del ciclo
+
+| Semana | Avance |
+| --- | --- |
+| 6–7 | Formulario con estado en Compose y orientación a registro de asistencias. |
+| 10 | Teclado contextual e interacción táctil. |
+| 11 | Lectura del acelerómetro. |
+| 14 | Bitácora del ciclo de vida de `MainActivity`. |
+| 16 | Estado del formulario en `AsistenciaViewModel`. |
+| 18 | Persistencia local con Room y validación visible al guardar. |
+| Final | Documentación y entrega integradora. |

@@ -16,13 +16,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -44,8 +45,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import sv.edu.utec.etps1.registroincidencias.data.Asistencia
 import sv.edu.utec.etps1.registroincidencias.ui.theme.RegistroIncidenciasTheme
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlin.math.sqrt
 
 data class AccelerometerReading(
@@ -117,17 +123,24 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun RegistroAsistenciaScreen(vm: AsistenciaViewModel = viewModel()) {
+fun RegistroAsistenciaScreen(
+    vm: AsistenciaViewModel = viewModel(factory = AsistenciaViewModel.Factory)
+) {
+    val registros by vm.registros.collectAsStateWithLifecycle()
     val mensaje = when (val estadoMensaje = vm.mensaje) {
         MensajeAsistencia.Inicial -> stringResource(R.string.feedback_initial)
+        MensajeAsistencia.FormularioIncompleto -> stringResource(R.string.feedback_incomplete)
         is MensajeAsistencia.EstadoSeleccionado ->
             stringResource(R.string.feedback_status_selected, estadoMensaje.estado)
-        is MensajeAsistencia.RegistroPreparado -> stringResource(
-            R.string.feedback_report_ready,
-            estadoMensaje.titulo,
+        is MensajeAsistencia.AsistenciaGuardada -> stringResource(
+            R.string.feedback_saved,
+            estadoMensaje.identificacion,
             estadoMensaje.estado
         )
     }
+    val errorTitulo = vm.mostrarErrores && vm.titulo.isBlank()
+    val errorDescripcion = vm.mostrarErrores && vm.descripcion.isBlank()
+    val errorEstado = vm.mostrarErrores && vm.estadoAsistencia.isBlank()
     val opcionesEstado = listOf(
         stringResource(R.string.status_present) to "estadoPresenteChip",
         stringResource(R.string.status_absent) to "estadoAusenteChip",
@@ -139,7 +152,7 @@ fun RegistroAsistenciaScreen(vm: AsistenciaViewModel = viewModel()) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .imePadding()
+            .safeDrawingPadding()
             .padding(horizontal = 24.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.Start
@@ -160,6 +173,12 @@ fun RegistroAsistenciaScreen(vm: AsistenciaViewModel = viewModel()) {
                 .fillMaxWidth()
                 .testTag("tituloInput"),
             label = { Text(stringResource(R.string.field_title)) },
+            isError = errorTitulo,
+            supportingText = if (errorTitulo) {
+                { Text(stringResource(R.string.error_required)) }
+            } else {
+                null
+            },
             singleLine = true,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Sentences,
@@ -174,6 +193,12 @@ fun RegistroAsistenciaScreen(vm: AsistenciaViewModel = viewModel()) {
                 .fillMaxWidth()
                 .testTag("descripcionInput"),
             label = { Text(stringResource(R.string.field_description)) },
+            isError = errorDescripcion,
+            supportingText = if (errorDescripcion) {
+                { Text(stringResource(R.string.error_required)) }
+            } else {
+                null
+            },
             minLines = 3,
             maxLines = 4,
             keyboardOptions = KeyboardOptions(
@@ -202,21 +227,26 @@ fun RegistroAsistenciaScreen(vm: AsistenciaViewModel = viewModel()) {
                 )
             }
         }
+        if (errorEstado) {
+            Text(
+                text = stringResource(R.string.error_status_required),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag("errorEstado")
+            )
+        }
 
         Button(
             onClick = {
-                vm.prepararRegistro()
+                vm.guardar()
                 focusManager.clearFocus()
             },
-            enabled = vm.formularioCompleto,
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("crearReporteButton")
+                .testTag("guardarButton")
         ) {
-            Text(stringResource(R.string.action_create_report))
+            Text(stringResource(R.string.action_save))
         }
-
-        AccelerometerMovementCard()
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
@@ -231,6 +261,55 @@ fun RegistroAsistenciaScreen(vm: AsistenciaViewModel = viewModel()) {
                     text = mensaje,
                     modifier = Modifier.testTag("mensajeEstado")
                 )
+            }
+        }
+
+        AsistenciasGuardadasCard(registros)
+
+        AccelerometerMovementCard()
+    }
+}
+
+@Composable
+fun AsistenciasGuardadasCard(registros: List<Asistencia>) {
+    val formatoFecha = remember { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()) }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("listaAsistencias")
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.saved_title),
+                style = MaterialTheme.typography.titleMedium
+            )
+            if (registros.isEmpty()) {
+                Text(stringResource(R.string.saved_empty))
+            }
+            registros.forEachIndexed { indice, asistencia ->
+                if (indice > 0) HorizontalDivider()
+                Column(modifier = Modifier.testTag("asistenciaItem")) {
+                    Text(
+                        text = asistencia.identificacion,
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.saved_item_detail,
+                            asistencia.estado,
+                            formatoFecha.format(Date(asistencia.fechaRegistro))
+                        ),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = asistencia.descripcion,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
         }
     }
@@ -320,13 +399,18 @@ fun AccelerometerMovementCard() {
 
 @Preview(showBackground = true)
 @Composable
-fun RegistroAsistenciasPreview() {
+fun AsistenciasGuardadasPreview() {
     RegistroIncidenciasTheme {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            RegistroAsistenciaScreen()
-        }
+        AsistenciasGuardadasCard(
+            registros = listOf(
+                Asistencia(
+                    id = 1,
+                    identificacion = "Grupo A - Programación",
+                    descripcion = "Clase de las 8:00 a. m.",
+                    estado = "Presente",
+                    fechaRegistro = 0L
+                )
+            )
+        )
     }
 }

@@ -9,11 +9,13 @@ Aplicación Android desarrollada como parte de la materia **Técnicas de Producc
 - Configura el teclado contextual con capitalización por oración y acciones IME **Next** / **Done**.
 - Permite seleccionar mediante toque el estado de asistencia: **Presente**, **Ausente** o **Justificado**.
 - Mantiene los datos del formulario en un `ViewModel`, conservándolos al rotar el dispositivo.
-- Habilita la acción principal únicamente cuando los campos contienen información y existe un estado seleccionado.
-- Muestra retroalimentación visible al seleccionar un estado y al preparar el registro.
+- Valida al guardar que los campos tengan información y exista un estado seleccionado; marca en rojo lo que falta.
+- Guarda cada asistencia en una base de datos local SQLite mediante Room.
+- Muestra la lista de asistencias guardadas, que sigue disponible al cerrar y volver a abrir la aplicación.
+- Muestra retroalimentación visible al seleccionar un estado y al guardar el registro.
 - Integra una lectura inicial del acelerómetro para mostrar movimiento del dispositivo.
 
-> Esta versión trabaja solamente con estado local. Todavía no guarda datos en base de datos ni administra catálogos reales de alumnos, horarios o materias.
+> Esta versión todavía no administra catálogos reales de alumnos, horarios o materias.
 
 ## Sensor integrado
 
@@ -35,6 +37,18 @@ Como avance de la semana 16, el estado del formulario se trasladó a `Asistencia
 
 El ViewModel sobrevive a los cambios de configuración, por lo que los datos siguen visibles después de rotar el dispositivo sin depender de `rememberSaveable`. La lectura del acelerómetro se mantiene como estado de la UI porque depende del ciclo de vida de la pantalla.
 
+## Persistencia local con Room
+
+Como avance de la semana 18, las asistencias se guardan con Room 2.8 (sobre SQLite) en el archivo `registro_asistencias.db`:
+
+- `data/Asistencia.kt`: `@Entity` de la tabla `asistencia` con `id` autogenerado, `identificacion`, `descripcion`, `estado` y `fechaRegistro`.
+- `data/AsistenciaDao.kt`: `@Dao` con `insertar` (función `suspend`) y `listar`, que devuelve un `Flow` ordenado del registro más reciente al más antiguo.
+- `data/AppDatabase.kt`: `RoomDatabase` con una única instancia creada con el contexto de aplicación.
+
+`AsistenciaViewModel` recibe el DAO mediante `AsistenciaViewModel.Factory`, valida el formulario y llama a `insertar` dentro de `viewModelScope.launch`, por lo que la escritura no ocurre en el hilo principal. La pantalla observa `listar()` con `collectAsStateWithLifecycle` y se actualiza sola cuando se guarda un registro.
+
+Para comprobar la persistencia: guarda una asistencia, detén la aplicación (Forzar detención en Ajustes o **Stop** en Android Studio) y vuelve a abrirla sin borrar datos ni desinstalar.
+
 ## Visión del proyecto
 
 En próximas versiones, la aplicación podrá incorporar:
@@ -49,6 +63,8 @@ En próximas versiones, la aplicación podrá incorporar:
 - Kotlin
 - Jetpack Compose
 - Material 3
+- ViewModel (AndroidX Lifecycle)
+- Room 2.8 + KSP (SQLite local)
 - Gradle
 - Android SDK 37
 
@@ -68,11 +84,12 @@ En próximas versiones, la aplicación podrá incorporar:
 
 ## Comprobación
 
-1. Escribir un título y una descripción.
-2. Seleccionar un estado de asistencia mediante toque.
-3. Confirmar que el botón **Preparar asistencia** se habilite.
-4. Presionar el botón.
-5. Verificar que aparezca el mensaje `Registro preparado: <identificación> - Estado: <estado>`.
+1. Presionar **Guardar asistencia** con el formulario vacío y verificar los mensajes de validación.
+2. Escribir una identificación y una descripción.
+3. Seleccionar un estado de asistencia mediante toque.
+4. Presionar **Guardar asistencia**.
+5. Verificar el mensaje `Asistencia guardada: <identificación> - Estado: <estado>` y el nuevo registro en **Asistencias guardadas**.
+6. Detener y volver a abrir la aplicación; el registro debe seguir en la lista.
 
 Las pruebas locales pueden ejecutarse en Windows con:
 
@@ -86,8 +103,10 @@ La prueba de interfaz requiere un dispositivo o emulador conectado:
 .\gradlew.bat connectedDebugAndroidTest
 ```
 
+Las pruebas de interfaz usan la base real de la aplicación, y al terminar Gradle desinstala la app de prueba, lo que borra las asistencias guardadas. Ejecútalas antes de preparar datos para una demostración.
+
 ## Estado del proyecto
 
-Actividad de la semana 16: estado de pantalla administrado con `AsistenciaViewModel`.
+Actividad de la semana 18: persistencia local de asistencias con Room.
 
-El avance actual demuestra entrada de texto, acción del teclado, selección táctil, retroalimentación en pantalla, lectura del acelerómetro, registro del ciclo de vida y estado conservado por un ViewModel durante la rotación. La persistencia de datos, los catálogos y la reportería real quedan fuera de esta versión.
+El avance actual demuestra entrada de texto, acción del teclado, selección táctil, validación, retroalimentación en pantalla, lectura del acelerómetro, registro del ciclo de vida, estado conservado por un ViewModel durante la rotación y registros guardados que sobreviven al cierre de la aplicación. Los catálogos y la reportería real quedan fuera de esta versión.

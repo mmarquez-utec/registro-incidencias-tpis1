@@ -32,7 +32,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +44,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import sv.edu.utec.etps1.registroincidencias.ui.theme.RegistroIncidenciasTheme
 import kotlin.math.sqrt
 
@@ -117,17 +117,17 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun RegistroAsistenciaScreen() {
-    var titulo by rememberSaveable { mutableStateOf("") }
-    var descripcion by rememberSaveable { mutableStateOf("") }
-    var estadoAsistencia by rememberSaveable { mutableStateOf("") }
-    val mensajeInicial = stringResource(R.string.feedback_initial)
-    var mensaje by rememberSaveable { mutableStateOf(mensajeInicial) }
-
-    val formularioCompleto = titulo.isNotBlank() &&
-        descripcion.isNotBlank() &&
-        estadoAsistencia.isNotBlank()
-    val context = LocalContext.current
+fun RegistroAsistenciaScreen(vm: AsistenciaViewModel = viewModel()) {
+    val mensaje = when (val estadoMensaje = vm.mensaje) {
+        MensajeAsistencia.Inicial -> stringResource(R.string.feedback_initial)
+        is MensajeAsistencia.EstadoSeleccionado ->
+            stringResource(R.string.feedback_status_selected, estadoMensaje.estado)
+        is MensajeAsistencia.RegistroPreparado -> stringResource(
+            R.string.feedback_report_ready,
+            estadoMensaje.titulo,
+            estadoMensaje.estado
+        )
+    }
     val opcionesEstado = listOf(
         stringResource(R.string.status_present) to "estadoPresenteChip",
         stringResource(R.string.status_absent) to "estadoAusenteChip",
@@ -154,8 +154,8 @@ fun RegistroAsistenciaScreen() {
         )
 
         OutlinedTextField(
-            value = titulo,
-            onValueChange = { titulo = it },
+            value = vm.titulo,
+            onValueChange = vm::actualizarTitulo,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("tituloInput"),
@@ -168,8 +168,8 @@ fun RegistroAsistenciaScreen() {
         )
 
         OutlinedTextField(
-            value = descripcion,
-            onValueChange = { descripcion = it },
+            value = vm.descripcion,
+            onValueChange = vm::actualizarDescripcion,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("descripcionInput"),
@@ -195,14 +195,8 @@ fun RegistroAsistenciaScreen() {
         ) {
             opcionesEstado.forEach { (estado, etiquetaPrueba) ->
                 FilterChip(
-                    selected = estadoAsistencia == estado,
-                    onClick = {
-                        estadoAsistencia = estado
-                        mensaje = context.getString(
-                            R.string.feedback_status_selected,
-                            estado
-                        )
-                    },
+                    selected = vm.estadoAsistencia == estado,
+                    onClick = { vm.seleccionarEstado(estado) },
                     label = { Text(estado) },
                     modifier = Modifier.testTag(etiquetaPrueba)
                 )
@@ -211,14 +205,10 @@ fun RegistroAsistenciaScreen() {
 
         Button(
             onClick = {
-                mensaje = context.getString(
-                    R.string.feedback_report_ready,
-                    titulo.trim(),
-                    estadoAsistencia
-                )
+                vm.prepararRegistro()
                 focusManager.clearFocus()
             },
-            enabled = formularioCompleto,
+            enabled = vm.formularioCompleto,
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("crearReporteButton")

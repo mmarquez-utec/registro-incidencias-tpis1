@@ -8,7 +8,7 @@ Aplicación Android desarrollada como parte de la materia **Técnicas de Producc
 - Captura una descripción o detalle del horario en un campo multilínea.
 - Configura el teclado contextual con capitalización por oración y acciones IME **Next** / **Done**.
 - Permite seleccionar mediante toque el estado de asistencia: **Presente**, **Ausente** o **Justificado**.
-- Mantiene los datos de la pantalla mediante estado de Jetpack Compose.
+- Mantiene los datos del formulario en un `ViewModel`, conservándolos al rotar el dispositivo.
 - Habilita la acción principal únicamente cuando los campos contienen información y existe un estado seleccionado.
 - Muestra retroalimentación visible al seleccionar un estado y al preparar el registro.
 - Integra una lectura inicial del acelerómetro para mostrar movimiento del dispositivo.
@@ -28,6 +28,12 @@ Como avance de la semana 14, `MainActivity` registra en Logcat sus callbacks de 
 Para observarlos en un teléfono o emulador, ejecuta la aplicación desde Android Studio, abre Logcat y filtra por `TPIS1_LIFECYCLE`. Limpia el registro antes de cada escenario y prueba la apertura inicial, Home y regreso, rotación del dispositivo y Back seguido de una nueva apertura.
 
 La secuencia puede variar según la versión de Android, el fabricante y la acción realizada. La evidencia debe reflejar únicamente los callbacks observados en el dispositivo.
+
+## Estado con ViewModel
+
+Como avance de la semana 16, el estado del formulario se trasladó a `AsistenciaViewModel`: identificación, descripción, estado de asistencia y mensaje de retroalimentación. El composable `RegistroAsistenciaScreen` obtiene el ViewModel con `viewModel()`, lee sus valores y envía los eventos de escritura, selección y preparación mediante funciones como `actualizarTitulo` y `seleccionarEstado`.
+
+El ViewModel sobrevive a los cambios de configuración, por lo que los datos siguen visibles después de rotar el dispositivo sin depender de `rememberSaveable`. La lectura del acelerómetro se mantiene como estado de la UI porque depende del ciclo de vida de la pantalla.
 
 ## Visión del proyecto
 
@@ -82,6 +88,6 @@ La prueba de interfaz requiere un dispositivo o emulador conectado:
 
 ## Estado del proyecto
 
-Actividad evaluada de la semana 14: bitácora del ciclo de vida de `MainActivity` en Logcat.
+Actividad de la semana 16: estado de pantalla administrado con `AsistenciaViewModel`.
 
-El avance actual demuestra entrada de texto, acción del teclado, selección táctil, retroalimentación en pantalla, lectura del acelerómetro y registro del ciclo de vida. La persistencia de datos, los catálogos y la reportería real quedan fuera de esta versión.
+El avance actual demuestra entrada de texto, acción del teclado, selección táctil, retroalimentación en pantalla, lectura del acelerómetro, registro del ciclo de vida y estado conservado por un ViewModel durante la rotación. La persistencia de datos, los catálogos y la reportería real quedan fuera de esta versión.
